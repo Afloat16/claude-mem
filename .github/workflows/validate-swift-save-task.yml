@@ -1,0 +1,46 @@
+name: Validate Swift save task
+
+on:
+  push:
+    branches: [validation/20261201-swift-save-task]
+
+permissions:
+  contents: read
+
+jobs:
+  swift-save:
+    if: github.repository == 'Afloat16/claude-mem' && github.ref == 'refs/heads/validation/20261201-swift-save-task'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: integrations/imessage-mac
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Preserve the helper and check out the exact source commit
+        working-directory: .
+        run: python3 .github/scripts/validate-swift-save-task.py --prepare
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install the upstream observer build dependencies
+        working-directory: .
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund --prefix integrations/imessage-mac/observer
+      - name: Run bounded original tests and conditional tracing
+        run: python3 "$RUNNER_TEMP/validate-swift-save-task.py"
+      - name: Preserve original and diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: swift-save-task-evidence
+          path: ${{ runner.temp }}/swift-save-validation
+          if-no-files-found: warn
+          retention-days: 7
